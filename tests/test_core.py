@@ -178,6 +178,7 @@ def test_live_check_does_not_send_secrets_or_mix_clusters(monkeypatch, capsys):
     assert asyncio.run(live_check.run(SOL)) == 1
     assert requests == ['rpc.example', 'api.jup.ag']
     output = capsys.readouterr().out
+    assert output.startswith('RUN   Solana mainnet RPC\n')
     assert 'not connected to mainnet' in output and 'HTTP 429' in output
     assert 'SKIP  CoinGecko Analyst' in output and 'SKIP  Wallet scan' in output
     assert 'mock-secret' not in output and 'rpc.example' not in output

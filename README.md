@@ -41,13 +41,13 @@ Set `APP_PASSWORD` in .env, then `docker compose up --build -d`. Visit localhost
 ## Live integration check (Windows PowerShell)
 
 1. From the project root, copy `.env.example` to `.env` if it does not exist. Open `.env` in your editor and fill in `COINGECKO_API_KEY` with your Analyst key. Use the default Solana RPC and leave the Jupiter key blank for the first run.
-2. Run the provider checks from the project root.
+2. Run the provider checks from the project root. Progress and results appear in the terminal. Each provider has a `RUN` line while the request is in progress.
 
    ```powershell
    .\.venv\Scripts\python.exe -m app.live_check
    ```
 
-3. Run the same checks with a public mainnet wallet that holds a routable asset such as SOL. The command prints coverage and verifies evidence references without writing a report or sending Telegram alerts.
+3. Run the same checks with a public mainnet wallet that holds a routable asset such as SOL. When PowerShell shows **Public Solana mainnet wallet address**, paste the address and press Enter. The command prints coverage and verifies evidence references.
 
    ```powershell
    $solguardWallet = Read-Host 'Public Solana mainnet wallet address'

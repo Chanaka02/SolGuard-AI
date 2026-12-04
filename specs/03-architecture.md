@@ -22,6 +22,8 @@ Single process, async HTTP, static browser UI, SQLite persistent volume. This re
 
 `python -m app.live_check` calls the production adapters directly and prints a provider checklist. The optional wallet check calls the scan collector without entering the persistence or alert path. Jupiter routing is checked independently of CoinGecko so missing pricing credentials cannot hide a Jupiter failure. The scanner verifies mainnet identity before collecting holdings and returns partial reports when at least one CoinGecko market request returns a token record. The API and CLI expose only provider labels and sanitized failure categories. Environment variables take precedence over the local project-root `.env` file.
 
+The dashboard reads the selected wallet's latest report while its live scan request is pending. A saved report stays visible with its original observation time until the fresh report arrives. The browser limits how long it waits for requests and shows any live scan failure beside the saved data.
+
 ## API contracts
 - GET /api/health: configuration booleans, including whether a Jupiter key is configured. It does not call providers.
 - GET /api/demo: standalone fixture report.

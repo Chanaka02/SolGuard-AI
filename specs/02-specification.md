@@ -14,12 +14,12 @@ Retail Solana holder or small treasury operator needs to understand whether quot
 | FR-06 | Evidence ledger | Every flag links via evidence IDs to extracted observations, source link and UTC retrieval time. |
 | FR-07 | Monitoring | Persist watchlist and latest report; run periodic scans while service runs; compare previous observed liquidity; optional Telegram on newly triggered flags. |
 | FR-08 | Demo | Synthetic fixture only, visibly labeled, no outbound calls or persistence. |
-| FR-09 | Dashboard | Show known value, quoted subset, valuation gap, coverage, flags, evidence and transaction signature timeline. |
+| FR-09 | Dashboard | Show known value, quoted subset, valuation gap, coverage, flags, evidence and transaction signature timeline. While a live scan runs, show elapsed time and make the selected wallet's latest saved report available. Show an actionable message when the browser request fails or times out. |
 | FR-10 | Forensic depth (next) | Parse transaction instructions and token balance deltas, distinguish wallet transfer from swap, identify signer/delegate roles, correlate with incident time window. |
 | FR-11 | Agent reasoning (next) | Model selects follow-up based on returned evidence, tests competing hypotheses, and returns validated evidence IDs and explicit unknowns. |
 | FR-12 | Persistent incident history (next) | Append-only scan and event history, retention policy, exportable evidence bundle, alert delivery retry. |
 | FR-13 | Configuration (next) | Per-wallet configurable thresholds, monitoring schedule, and exclusions for known assets. |
-| FR-14 | Live integration check | A credential-safe local command verifies the configured Solana mainnet RPC, CoinGecko market data and investigation endpoints, and a read-only Jupiter route. A supplied public wallet exercises the scan pipeline and reports coverage. It excludes storage and Telegram delivery. Missing configuration and failed checks are visible and produce a nonzero exit code. |
+| FR-14 | Live integration check | A credential-safe local command verifies the configured Solana mainnet RPC, CoinGecko market data and investigation endpoints, and a read-only Jupiter route. The terminal shows which check is running before waiting for a provider. A supplied public wallet exercises the scan pipeline and reports coverage. It excludes storage and Telegram delivery. Missing configuration and failed checks are visible and produce a nonzero exit code. |
 
 ## Live integration acceptance
 

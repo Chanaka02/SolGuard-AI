@@ -10,6 +10,7 @@ from .core import PROVIDER_ERRORS, SOL, USDC, Sources, address_ok, provider_erro
 
 
 async def check(label, request, usable=lambda _: True):
+    print(f'RUN   {label}', flush=True)
     try:
         result = await request
     except PROVIDER_ERRORS as error:

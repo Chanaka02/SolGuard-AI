@@ -8,15 +8,19 @@
 - [x] Dashboard and isolated synthetic demo
 - [x] SQLite persistence, scheduled watchlist, optional Telegram
 - [x] Local setup, Docker files, offline test suite
-- [ ] Live provider verification with local user-owned credentials
+- [x] Live provider verification with local user-owned credentials
 
 ## Phase 2 — live integration and competitive differentiators
 - [x] Audit the v0.1.0 code and run the 10-test offline baseline
 - [x] Verify live provider request and response contracts against official documentation
 - [x] Add a read-only live provider check and cover validation failures offline
 - [x] Verify public Solana mainnet identity, native and token account reads, and keyless Jupiter routing
-- [ ] Verify CoinGecko Analyst access and a priced mainnet wallet scan with evidence and a paired Jupiter quote
-- [ ] Verify saved report, monitoring, and optional integrations on the running app
+- [x] Verify CoinGecko Analyst access for SOL and USDC market data, USDC holder distribution, and SOL pools and trades
+- [x] Verify the configured Gemini planner returns allowlisted tools for a test risk code
+- [x] Verify a priced mainnet wallet scan with evidence and a paired Jupiter quote
+- [x] Verify saved report retrieval on the running app
+- [x] Verify dashboard rendering of a live saved report and progress, saved-report access, and timeout recovery during simulated slow scans
+- [ ] Verify scheduled monitoring and optional Telegram delivery on the running app
 - [ ] Parse recent transaction metadata, token deltas and instruction evidence
 - [ ] Iterative incident investigation: test alternative causes and verify evidence IDs
 - [ ] Store chronological observations and incidents; replay deterministic dated fixtures
@@ -31,4 +35,4 @@
 - [ ] Record <=3-minute video: wallet scan, quote gap, agent investigation, evidence, monitoring
 - [ ] Verify CoinGecko attribution and hackathon requirements; document API expiry
 
-Each task is accepted after verification. Continue with the FR-01 through FR-09 live smoke test, then build FR-10–13. See the [audit and roadmap](../AUDIT.md) for findings, configuration, and results.
+Each task is accepted after verification. Continue with scheduled monitoring acceptance, then build FR-10–13. See the [audit and roadmap](../AUDIT.md) for findings, configuration, and results.
