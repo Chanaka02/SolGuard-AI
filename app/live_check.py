@@ -39,6 +39,9 @@ def wallet_coverage(report):
     evidence_ids = {item['id'] for item in report['evidence']}
     references = [ref for asset in assets for flag in asset['flags'] for ref in flag['evidence']]
     references += [ref for finding in report['findings'] for ref in finding['evidence']]
+    for window in report.get('incident_windows', []):
+        references.extend(window['evidence'])
+        references.extend(match['evidence_id'] for match in window['matches'])
     for asset in quotes:
         references.extend((f"{asset['mint']}:quote", asset['usdc_price_evidence']))
     return bool(report['mode'] == 'live' and quotes and set(references) <= evidence_ids)

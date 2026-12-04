@@ -20,8 +20,12 @@
 - [x] Verify a priced mainnet wallet scan with evidence and a paired Jupiter quote
 - [x] Verify saved report retrieval on the running app
 - [x] Verify dashboard rendering of a live saved report and progress, saved-report access, and timeout recovery during simulated slow scans
-- [ ] Verify scheduled monitoring and optional Telegram delivery on the running app
-- [ ] Parse recent transaction metadata, token deltas and instruction evidence
+- [x] Verify scheduled monitoring on live providers using a public treasury and the 300-second interval
+- [ ] Verify optional Telegram delivery on the running app
+- [x] Parse recent transaction metadata, token deltas and instruction evidence
+- [x] Classify supported transfers and Jupiter swaps and verify the unknown case on live mainnet data
+- [x] Link wallet transaction evidence within liquidity-drop windows and verify the overlap with offline replay
+- [ ] Attribute delegate roles from transaction evidence
 - [ ] Iterative incident investigation: test alternative causes and verify evidence IDs
 - [ ] Store chronological observations and incidents; replay deterministic dated fixtures
 - [ ] Add per-wallet configurable policy and rate limits, budget tracking and caching
@@ -35,4 +39,4 @@
 - [ ] Record <=3-minute video: wallet scan, quote gap, agent investigation, evidence, monitoring
 - [ ] Verify CoinGecko attribution and hackathon requirements; document API expiry
 
-Each task is accepted after verification. Continue with scheduled monitoring acceptance, then build FR-10–13. See the [audit and roadmap](../AUDIT.md) for findings, configuration, and results.
+Each task is accepted after verification. Continue with delegate attribution and FR-11–13. See the [audit and roadmap](../AUDIT.md) for findings, configuration, and results.

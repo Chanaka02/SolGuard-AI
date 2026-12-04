@@ -5,12 +5,15 @@ from decimal import Decimal
 from pathlib import Path
 import httpx
 from dotenv import load_dotenv
+from .encoding import decode_base58
+from .forensics import TOKEN_PROGRAMS, decode_transaction
+from .incidents import liquidity_windows
 load_dotenv(Path(__file__).resolve().parents[1] / '.env')
 SOL='So11111111111111111111111111111111111111112'
 USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 MAINNET_GENESIS_HASH = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d'
-PROGRAMS=['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']
-B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+SIGNATURE_LIMIT = 10
+TRANSACTION_DETAIL_LIMIT = 3
 
 
 class ProviderResponseError(RuntimeError):
@@ -32,11 +35,10 @@ def provider_error(error):
 def now(): return datetime.now(timezone.utc).isoformat()
 def address_ok(s):
     if not isinstance(s,str) or not 32<=len(s)<=44: return False
-    n=0
-    for c in s:
-        if c not in B58:return False
-        n=n*58+B58.index(c)
-    return len(n.to_bytes((n.bit_length()+7)//8,'big'))+len(s)-len(s.lstrip('1'))==32
+    try:
+        return len(decode_base58(s)) == 32
+    except ValueError:
+        return False
 
 def num(x):
     if isinstance(x, bool):
@@ -91,7 +93,7 @@ class Sources:
         cfg={'encoding':'jsonParsed','commitment':'confirmed'}
         native=await self.rpc('getBalance',[wallet,{'commitment':'confirmed'}]); balances={}
         if native['value']>0:balances[SOL]={'mint':SOL,'raw':int(native['value']),'decimals':9,'delegate':False}
-        for program in PROGRAMS:
+        for program in TOKEN_PROGRAMS:
             result=await self.rpc('getTokenAccountsByOwner',[wallet,{'programId':program},cfg])
             for item in result['value']:
                 i=item['account']['data']['parsed']['info']; a=i['tokenAmount']; raw=int(a['amount']); m=i['mint']
@@ -161,10 +163,46 @@ class Sources:
         }
         self.record(f'{mint}:quote', source, url, data.copy())
         return data
-    async def transactions(self,wallet):
-        result=await self.rpc('getSignaturesForAddress',[wallet,{'limit':10,'commitment':'confirmed'}]); timeline=[]
-        for x in result:
-            sig=x['signature']; d={'signature':sig,'block_time':x.get('blockTime'),'failed':x.get('err') is not None,'slot':x.get('slot')};timeline.append(d);self.record('tx:'+sig,'Solana RPC','https://explorer.solana.com/tx/'+sig,d.copy())
+    async def transaction_details(self, wallet, signature, slot):
+        result = await self.rpc('getTransaction', [signature, {
+            'commitment': 'confirmed', 'encoding': 'jsonParsed', 'maxSupportedTransactionVersion': 0,
+        }])
+        if result is None or result.get('meta') is None:
+            return None
+        signatures = result['transaction']['signatures']
+        if not signatures or signatures[0] != signature or result['slot'] != slot:
+            raise ProviderResponseError('Solana transaction did not match the requested signature and slot.')
+        return decode_transaction(result, wallet)
+
+    async def transactions(self, wallet):
+        signatures = await self.rpc('getSignaturesForAddress', [wallet, {
+            'limit': SIGNATURE_LIMIT, 'commitment': 'confirmed',
+        }])
+        timeline = []
+        for signature in signatures[:SIGNATURE_LIMIT]:
+            entry = {'signature': signature['signature'], 'block_time': signature.get('blockTime'),
+                     'failed': signature['err'] is not None, 'slot': signature['slot']}
+            evidence_id = f"tx:{entry['signature']}"
+            self.record(evidence_id, 'Solana RPC', f"https://explorer.solana.com/tx/{entry['signature']}", entry.copy())
+            entry.update(details=None, details_status='not_requested', details_evidence_id=None)
+            timeline.append(entry)
+
+        selected = timeline[:TRANSACTION_DETAIL_LIMIT]
+        observations = await asyncio.gather(*(
+            self.safe(f"Transaction {entry['signature'][:12]}",
+                      self.transaction_details(wallet, entry['signature'], entry['slot']))
+            for entry in selected
+        ))
+        for entry, details in zip(selected, observations):
+            if details is None:
+                entry['details_status'] = 'unavailable'
+                continue
+            signature = entry['signature']
+            evidence_id = f'tx:{signature}:details'
+            self.record(evidence_id, 'Solana RPC getTransaction', f'https://explorer.solana.com/tx/{signature}', {
+                'wallet': wallet, 'signature': signature, 'slot': entry['slot'], 'failed': entry['failed'], **details,
+            })
+            entry.update(details=details, details_status='available', details_evidence_id=evidence_id)
         return timeline
     async def pools(self,mint):
         a=(await self.cg(f'/onchain/networks/solana/tokens/{mint}/pools'))['data']; d=[{'address':p['attributes']['address'],'name':p['attributes'].get('name'),'reserve_usd':num(p['attributes'].get('reserve_in_usd'))} for p in a[:5]]
@@ -212,6 +250,8 @@ async def scan(wallet,previous=None):
             raise ProviderResponseError('CoinGecko market requests failed. Run the live check for details.')
         flagged=sorted([a for a in assets if a['flags']],key=lambda a:a['score'],reverse=True)
         codes=sorted({f['code'] for a in flagged for f in a['flags']});tools,planner=await s.choose(codes);findings=[];timeline=[]
+        if 'LIQUIDITY_DROP' in codes and 'transactions' not in tools:
+            tools = [*tools, 'transactions']
         if flagged:
             target=flagged[0]['mint']
             if 'pools' in tools:
@@ -222,4 +262,4 @@ async def scan(wallet,previous=None):
         values = [a['value'] for a in assets if a['value'] is not None]
         paired = [a for a in assets if a['value'] is not None and a['quote_value'] is not None]
         known = num(sum(values)) if values or not balances else None
-        return {'mode':'live','wallet':wallet,'observed_at':now(),'assets':assets,'asset_count':len(balances),'scanned_count':len(assets),'known_value':known,'priced_count':len(values),'paired_market_value':num(sum(a['value'] for a in paired)) if paired else None,'paired_quote_value':num(sum(a['quote_value'] for a in paired)) if paired else None,'quoted_count':len(paired),'planner':planner,'tools':tools,'findings':findings,'timeline':timeline,'evidence':s.evidence,'warnings':s.errors+(['Asset cap reached; totals are partial.'] if len(balances)>limit else [])}
+        return {'mode':'live','wallet':wallet,'observed_at':now(),'assets':assets,'asset_count':len(balances),'scanned_count':len(assets),'known_value':known,'priced_count':len(values),'paired_market_value':num(sum(a['value'] for a in paired)) if paired else None,'paired_quote_value':num(sum(a['quote_value'] for a in paired)) if paired else None,'quoted_count':len(paired),'planner':planner,'tools':tools,'findings':findings,'timeline':timeline,'incident_windows':liquidity_windows(assets,timeline,s.evidence,SOL),'evidence':s.evidence,'warnings':s.errors+(['Asset cap reached; totals are partial.'] if len(balances)>limit else [])}

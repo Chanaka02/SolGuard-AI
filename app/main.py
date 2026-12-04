@@ -1,6 +1,6 @@
 import asyncio, os, json, sqlite3, secrets, base64
 from pathlib import Path
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing, contextmanager
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -9,8 +9,13 @@ from pydantic import BaseModel
 from .core import PROVIDER_ERRORS, address_ok, provider_error, risk, scan
 DATA=Path(os.getenv('DATA_DIR','./data')); STATIC=Path(__file__).parent/'static'; lock=asyncio.Lock()
 
+@contextmanager
 def db():
-    DATA.mkdir(parents=True,exist_ok=True); c=sqlite3.connect(DATA/'solguard.db'); c.execute('CREATE TABLE IF NOT EXISTS reports(wallet TEXT PRIMARY KEY, body TEXT NOT NULL)'); c.execute('CREATE TABLE IF NOT EXISTS watch(wallet TEXT PRIMARY KEY)');return c
+    DATA.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DATA / 'solguard.db')) as connection, connection:
+        connection.execute('CREATE TABLE IF NOT EXISTS reports(wallet TEXT PRIMARY KEY, body TEXT NOT NULL)')
+        connection.execute('CREATE TABLE IF NOT EXISTS watch(wallet TEXT PRIMARY KEY)')
+        yield connection
 
 def latest(wallet):
     with db() as c:r=c.execute('SELECT body FROM reports WHERE wallet=?',(wallet,)).fetchone()
@@ -33,7 +38,16 @@ async def notify(report,old):
 
 async def run_scan(wallet):
     async with lock:
-        old=latest(wallet); previous={a['mint']:{'liquidity':a.get('liquidity'),'observed_at':old['observed_at']} for a in (old or {}).get('assets',[])}
+        old = latest(wallet)
+        previous = {}
+        if old:
+            timestamps = {entry['id']: entry.get('observed_at') for entry in old.get('evidence', [])}
+            for asset in old['assets']:
+                mint = asset['mint']
+                previous[mint] = {
+                    'liquidity': asset.get('liquidity'),
+                    'observed_at': timestamps.get(f'{mint}:market') or old['observed_at'],
+                }
         report=await scan(wallet,previous);await notify(report,old)
         with db() as c:c.execute('INSERT OR REPLACE INTO reports VALUES (?,?)',(wallet,json.dumps(report,allow_nan=False)))
         return report

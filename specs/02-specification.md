@@ -15,7 +15,7 @@ Retail Solana holder or small treasury operator needs to understand whether quot
 | FR-07 | Monitoring | Persist watchlist and latest report; run periodic scans while service runs; compare previous observed liquidity; optional Telegram on newly triggered flags. |
 | FR-08 | Demo | Synthetic fixture only, visibly labeled, no outbound calls or persistence. |
 | FR-09 | Dashboard | Show known value, quoted subset, valuation gap, coverage, flags, evidence and transaction signature timeline. While a live scan runs, show elapsed time and make the selected wallet's latest saved report available. Show an actionable message when the browser request fails or times out. |
-| FR-10 | Forensic depth (next) | Parse transaction instructions and token balance deltas, distinguish wallet transfer from swap, identify signer/delegate roles, correlate with incident time window. |
+| FR-10 | Forensic depth | Show bounded Solana RPC transaction details, classify supported transfers and Jupiter swaps from observed evidence, and correlate activity with a liquidity-drop observation window. Delegate attribution remains future work. |
 | FR-11 | Agent reasoning (next) | Model selects follow-up based on returned evidence, tests competing hypotheses, and returns validated evidence IDs and explicit unknowns. |
 | FR-12 | Persistent incident history (next) | Append-only scan and event history, retention policy, exportable evidence bundle, alert delivery retry. |
 | FR-13 | Configuration (next) | Per-wallet configurable thresholds, monitoring schedule, and exclusions for known assets. |
@@ -27,6 +27,14 @@ Retail Solana holder or small treasury operator needs to understand whether quot
 - A Jupiter response must match the requested input mint, full raw input amount and USDC output mint and have positive raw output. The request omits the taker. Already-held USDC uses the CoinGecko USDC price and is identified as a cash position in the evidence.
 - Unavailable asset values and totals with no usable coverage are null. A healthy scan of an empty wallet reports zero known value. An unsuccessful Solana wallet read or a scan where every CoinGecko market request fails preserves the previous report. Partial provider failures remain visible in successful reports.
 - Live acceptance requires actual provider responses and a scan of a public mainnet wallet with priced assets, a usable swap quote and resolvable evidence references. Verify saved report retrieval separately in the running app.
+
+## Transaction forensics acceptance
+
+- When the investigation selects the transaction tool, retain up to 10 recent signatures and attempt detailed reads for the newest three. Each decoded entry links to the corresponding stored detail evidence and explorer transaction.
+- Preserve raw integer deltas in decimal strings. Attribute token-account changes to the wallet only when the available ownership records support it. Expose missing or incomplete balance coverage.
+- A successful direct SOL or token transfer is classified only when its parsed instruction agrees with the wallet balance changes. Account for the network fee where the wallet paid it. A supported Jupiter v6 swap requires the route instruction and opposite changes in two distinct, wallet-owned route token accounts. Failed, unsupported, mixed, or insufficiently evidenced transactions are unknown.
+- A liquidity-drop window runs from the previous market observation to the current one. Use the previous report time if an older report lacks a market observation timestamp. Show only decoded, successful transactions with block times inside the window and an observed change involving the flagged asset. Link to both market observations and any matching transaction details. Report the coverage of the bounded timeline and describe the link as temporal overlap.
+- Missing detail responses preserve the signature timeline. Older saved reports and the synthetic demo remain readable.
 
 ## Initial risk policy
 | Signal | Threshold | Points |

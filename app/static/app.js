@@ -28,7 +28,119 @@ async function api(path, method = 'GET', body, timeout = REQUEST_TIMEOUT_MS) {
     if (!data) throw new Error('The dashboard received an unreadable response.');
     return data;
 }
-function render(r){$('report').hidden=false;$('mode').textContent=r.mode==='demo'?'SYNTHETIC DEMO':'LIVE OBSERVATION';$('stamp').textContent=r.observed_at?new Date(r.observed_at).toLocaleString():'Not live data';const m=clear('metrics');for(const [label,v] of [['Known market value',r.priced_count||r.asset_count===0?money(r.known_value):'Unavailable'],['Comparable exit estimate',r.quoted_count?money(r.paired_quote_value):'Unavailable'],['Paired valuation gap',r.paired_market_value!=null&&r.paired_quote_value!=null?money(r.paired_market_value-r.paired_quote_value):'Unavailable']]){const x=node('div',null,'metric');x.append(node('span',label,'muted'),node('strong',v));m.append(x)}$('coverage').textContent=`${r.scanned_count}/${r.asset_count} assets scanned · ${r.priced_count} priced · ${r.quoted_count} paired exit estimates · ${r.wallet}`;const a=clear('assets');for(const x of r.assets){const tr=node('tr');let td=node('td',x.symbol);td.append(node('small',x.mint));const exit=node('td',money(x.quote_value));if(x.valuation_basis==='usdc_balance')exit.append(node('small','Held in USDC'));tr.append(td,node('td',money(x.value)),exit,node('td',money(x.liquidity)));td=node('td',`${x.score}/100 · ${x.level}`,x.level);for(const f of x.flags)td.append(node('small',f.reason+' ['+f.evidence.join(', ')+']'));if(x.missing.length)td.append(node('small','Missing: '+x.missing.join(', ')));tr.append(td);a.append(tr)}$('planner').textContent=`Planner: ${r.planner} · Tools: ${r.tools.join(', ')||'none'}`;const f=clear('findings');for(const x of r.warnings)f.append(node('p',x,'high'));for(const x of r.findings)f.append(node('p',x.text+' '+x.evidence.join(', '),'finding'));const t=clear('timeline');for(const x of r.timeline){const link=node('a',x.signature.slice(0,18)+'…');link.href='https://explorer.solana.com/tx/'+encodeURIComponent(x.signature);link.target='_blank';link.rel='noopener';const p=node('p',`${x.block_time?new Date(x.block_time*1000).toLocaleString():'Unknown time'} · ${x.failed?'Failed':'Confirmed'} · `);p.append(link);t.append(p)}const ev=clear('evidence');for(const x of r.evidence){const d=node('details');d.append(node('summary',x.id+' · '+x.source),node('small',x.observed_at||'Synthetic fixture'));if(x.url&&x.url.startsWith('https://')){const l=node('a',' View source');l.href=x.url;l.target='_blank';l.rel='noopener';d.append(l)}d.append(node('pre',JSON.stringify(x.data,null,2)));ev.append(d)}}
+function render(r){$('report').hidden=false;$('mode').textContent=r.mode==='demo'?'SYNTHETIC DEMO':'LIVE OBSERVATION';$('stamp').textContent=r.observed_at?new Date(r.observed_at).toLocaleString():'Not live data';const m=clear('metrics');for(const [label,v] of [['Known market value',r.priced_count||r.asset_count===0?money(r.known_value):'Unavailable'],['Comparable exit estimate',r.quoted_count?money(r.paired_quote_value):'Unavailable'],['Paired valuation gap',r.paired_market_value!=null&&r.paired_quote_value!=null?money(r.paired_market_value-r.paired_quote_value):'Unavailable']]){const x=node('div',null,'metric');x.append(node('span',label,'muted'),node('strong',v));m.append(x)}$('coverage').textContent=`${r.scanned_count}/${r.asset_count} assets scanned · ${r.priced_count} priced · ${r.quoted_count} paired exit estimates · ${r.wallet}`;const a=clear('assets');for(const x of r.assets){const tr=node('tr');let td=node('td',x.symbol);td.append(node('small',x.mint));const exit=node('td',money(x.quote_value));if(x.valuation_basis==='usdc_balance')exit.append(node('small','Held in USDC'));tr.append(td,node('td',money(x.value)),exit,node('td',money(x.liquidity)));td=node('td',`${x.score}/100 · ${x.level}`,x.level);for(const f of x.flags)td.append(node('small',f.reason+' ['+f.evidence.join(', ')+']'));if(x.missing.length)td.append(node('small','Missing: '+x.missing.join(', ')));tr.append(td);a.append(tr)}$('planner').textContent=`Planner: ${r.planner} · Tools: ${r.tools.join(', ')||'none'}`;const f=clear('findings');for(const x of r.warnings)f.append(node('p',x,'high'));for(const x of r.findings)f.append(node('p',x.text+' '+x.evidence.join(', '),'finding'));renderIncidentWindows(f,r.incident_windows||[]);renderTimeline(r.timeline);const ev=clear('evidence');for(const x of r.evidence){const d=node('details');d.id=x.id;d.append(node('summary',x.id+' · '+x.source),node('small',x.observed_at||'Synthetic fixture'));if(x.url&&x.url.startsWith('https://')){const l=node('a',' View source');l.href=x.url;l.target='_blank';l.rel='noopener';d.append(l)}d.append(node('pre',JSON.stringify(x.data,null,2)));ev.append(d)}}
+function formatRawAmount(raw, decimals) {
+    const negative = raw.startsWith('-');
+    const digits = raw.replace(/^-/, '').padStart(decimals + 1, '0');
+    const split = digits.length - decimals;
+    const fraction = digits.slice(split).replace(/0+$/, '');
+    return (negative ? '-' : '') + digits.slice(0, split) + (fraction ? '.' + fraction : '');
+}
+
+function evidenceLink(id, label) {
+    const link = node('a', label);
+    link.href = '#' + encodeURIComponent(id);
+    link.onclick = () => document.getElementById(id)?.setAttribute('open', '');
+    return link;
+}
+
+function renderIncidentWindows(container, windows) {
+    for (const window of windows) {
+        const panel = node('div', null, 'finding');
+        const title = node('h3', `${window.symbol} liquidity-drop window`);
+        const time = `${new Date(window.start).toLocaleString()} to ${new Date(window.end).toLocaleString()}`;
+        const coverage = `${window.matches.length} asset matches among ${window.decoded_in_window} successful decoded transactions in the window. ${window.signature_count} recent signatures retrieved.`;
+        panel.append(title, node('p', time, 'muted'), node('p', coverage));
+        if (window.evidence.length) {
+            const market = node('p');
+            for (const [index, id] of window.evidence.entries()) {
+                if (index) market.append(' · ');
+                market.append(evidenceLink(id, id.endsWith(':previous') ? 'Previous reserves' : 'Current reserves'));
+            }
+            panel.append(market);
+        }
+        if (window.matches.length) {
+            const matches = node('ul');
+            for (const match of window.matches) {
+                const item = node('li', `${new Date(match.block_time * 1000).toLocaleString()} · `);
+                item.append(evidenceLink(match.evidence_id, match.signature.slice(0, 18) + '…'));
+                matches.append(item);
+            }
+            panel.append(node('p', 'Wallet activity in the observation window'), matches);
+        }
+        container.append(panel);
+    }
+}
+
+function transactionDetails(entry) {
+    const details = entry.details;
+    const panel = node('details');
+    const classification = details.classification;
+    const label = {transfer: 'Transfer', swap: 'Jupiter swap', unknown: 'Unknown'}[classification?.kind];
+    panel.append(node('summary', label ? `Wallet activity · ${label}` : 'Wallet activity'));
+    const roles = [];
+    if (details.wallet_signed === true) roles.push('Signed by wallet');
+    if (details.wallet_paid_fee === true) roles.push('Wallet paid the fee');
+    if (details.wallet_signed === false && details.wallet_paid_fee === false) roles.push('Wallet referenced in transaction');
+    if (!roles.length) roles.push('Wallet role unavailable');
+    panel.append(node('p', roles.join(' · ')));
+
+    const sol = details.sol_balance;
+    if (sol) {
+        panel.append(node('p', `SOL balance change ${formatRawAmount(sol.delta_lamports, 9)} SOL`));
+    } else {
+        panel.append(node('p', 'SOL balance change unavailable.', 'muted'));
+    }
+    if (details.wallet_paid_fee && details.fee_lamports !== null) {
+        panel.append(node('p', `Network fee ${formatRawAmount(details.fee_lamports, 9)} SOL`));
+    }
+
+    if (details.token_changes?.length) {
+        const tokens = node('ul');
+        for (const change of details.token_changes) {
+            const amount = formatRawAmount(change.delta_raw, change.decimals);
+            tokens.append(node('li', `${amount} units of ${change.mint} · account ${change.account.slice(0, 8)}…`));
+        }
+        panel.append(tokens);
+    }
+    if (details.token_coverage !== 'complete') {
+        panel.append(node('p', `Token balance coverage ${details.token_coverage}.`, 'muted'));
+    }
+    if (details.instructions.length) {
+        const instructions = node('ul');
+        for (const instruction of details.instructions) {
+            const kind = instruction.type.replace(/[A-Z]/g, letter => ' ' + letter.toLowerCase());
+            instructions.append(node('li', `${instruction.inner ? 'Inner' : 'Outer'} instruction ${instruction.index + 1} · ${kind}`));
+        }
+        panel.append(node('p', entry.failed ? 'Parsed instructions from failed transaction' : 'Parsed instructions'), instructions);
+    }
+    if (!details.inner_instructions_available) {
+        panel.append(node('p', 'Inner instruction metadata unavailable.', 'muted'));
+    }
+
+    panel.append(evidenceLink(entry.details_evidence_id, 'View transaction evidence'));
+    return panel;
+}
+
+function renderTimeline(entries) {
+    const timeline = clear('timeline');
+    if (!entries.length) return;
+    timeline.append(node('h3', 'Recent wallet transactions'));
+    for (const entry of entries) {
+        const link = node('a', entry.signature.slice(0, 18) + '…');
+        link.href = 'https://explorer.solana.com/tx/' + encodeURIComponent(entry.signature);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        const time = entry.block_time == null ? 'Unknown time' : new Date(entry.block_time * 1000).toLocaleString();
+        const summary = node('p', `${time} · ${entry.failed ? 'Failed' : 'Confirmed'} · `);
+        summary.append(link);
+        if (entry.details_status === 'unavailable') summary.append(node('small', ' · Details unavailable', 'muted'));
+        if (entry.details_status === 'not_requested') summary.append(node('small', ' · Signature only', 'muted'));
+        timeline.append(summary);
+        if (entry.details) timeline.append(transactionDetails(entry));
+    }
+}
+
 async function refreshWatch() {
     const response = await api('watch');
     $('watchlist').textContent = 'Monitoring: ' + (response.wallets.join(', ') || 'none');
